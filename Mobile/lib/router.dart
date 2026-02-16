@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'screens/login_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/campaigns_screen.dart';
+import 'screens/campaign_characters_screen.dart';
+import 'screens/character_sheet_screen.dart';
+
+final appRouter = GoRouter(
+  initialLocation: '/',
+  routes: [
+    GoRoute(
+      path: '/',
+      builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
+      path: '/login',
+      builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      path: '/campaigns',
+      builder: (context, state) => const CampaignsScreen(),
+    ),
+    GoRoute(
+      path: '/campaign/:id',
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        return CampaignCharactersScreen(campaignId: id);
+      },
+    ),
+    GoRoute(
+      path: '/character/:id',
+      builder: (context, state) {
+        final id = state.pathParameters['id']!;
+        return CharacterSheetScreen(characterId: id);
+      },
+    ),
+  ],
+);

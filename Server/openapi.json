@@ -1,0 +1,111 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "D&D Character Sheet API", "version": "1.0.0" },
+  "servers": [{ "url": "/api", "description": "API base" }],
+  "paths": {
+    "/campaigns": {
+      "get": {
+        "summary": "List my campaigns",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "List of campaigns" } }
+      },
+      "post": {
+        "summary": "Create campaign",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCampaign" }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Created campaign" } }
+      }
+    },
+    "/campaigns/join": {
+      "post": {
+        "summary": "Join campaign by invite code",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/JoinCampaign" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Joined campaign" } }
+      }
+    },
+    "/campaigns/{campaignId}/characters": {
+      "get": {
+        "summary": "List characters in campaign",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "campaignId", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "List of characters" } }
+      }
+    },
+    "/characters": {
+      "post": {
+        "summary": "Create character",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCharacter" }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Created character" } }
+      }
+    },
+    "/characters/{id}": {
+      "get": {
+        "summary": "Get character",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Character" } }
+      },
+      "patch": {
+        "summary": "Update character sheet (partial)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CharacterSheetPatch" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Updated character" } }
+      }
+    },
+    "/srd/spells": {
+      "get": {
+        "summary": "List SRD spells",
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "level", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "List of spells" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "schemas": {
+      "CreateCampaign": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+      "JoinCampaign": { "type": "object", "required": ["inviteCode"], "properties": { "inviteCode": { "type": "string", "minLength": 8, "maxLength": 8 } } },
+      "CreateCharacter": {
+        "type": "object",
+        "required": ["campaignId"],
+        "properties": {
+          "campaignId": { "type": "string" },
+          "sheet": { "type": "object", "description": "Character sheet (5e)" }
+        }
+      },
+      "CharacterSheetPatch": { "type": "object", "description": "Partial character sheet fields" }
+    }
+  }
+}
