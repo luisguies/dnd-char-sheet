@@ -79,7 +79,7 @@ docker-compose exec server npm run seed
 ## Auth
 
 - **Web:** Log in via Discord at `/login`; the callback stores the access token and redirects to the dashboard.
-- **Mobile:** API calls require a Bearer token. For full OAuth on mobile you’d add a deep link (e.g. `myapp://auth#accessToken=...`) from the server’s OAuth callback and store the token in the app. Until then, use the web app to create campaigns/characters; mobile can be used with a token if you expose one (e.g. dev only).
+- **Mobile:** Login opens Discord OAuth in the browser. The server redirects back to `dndcharsheet://auth` with a one-time code, which the app exchanges (with its PKCE verifier) at `POST /auth/mobile/exchange` for tokens. The existing Discord redirect URI is reused.
 
 ## API
 

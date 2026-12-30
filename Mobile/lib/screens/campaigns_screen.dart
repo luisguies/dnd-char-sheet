@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../api/api_client.dart';
+import '../api/client.dart';
 import '../api/types.dart';
 
 class CampaignsScreen extends StatefulWidget {
@@ -38,22 +39,38 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
     }
   }
 
+  Future<void> _logout() async {
+    await clearToken();
+    if (mounted) context.go('/login');
+  }
+
+  AppBar _appBar() => AppBar(
+        title: const Text('Campaigns'),
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: _logout,
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Campaigns')),
+        appBar: _appBar(),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Campaigns')),
+        appBar: _appBar(),
         body: Center(child: Text('Error: $_error')),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('Campaigns')),
+      appBar: _appBar(),
       body: ListView.builder(
         itemCount: _campaigns.length,
         itemBuilder: (context, i) {

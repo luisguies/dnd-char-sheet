@@ -2,6 +2,14 @@ import { Router, Request, Response } from 'express';
 import { User } from '../models/User';
 import { signAccessToken, signRefreshToken } from './jwt';
 import { config } from '../config';
+import {
+  issueMobileCode,
+  mobileCallbackUrl,
+  parseMobileLogin,
+  redeemMobileCode,
+  signMobileState,
+  verifyMobileState,
+} from './mobile';
 
 const router = Router();
 
@@ -14,7 +22,7 @@ function getRedirectUri(): string {
 /**
  * Start Discord OAuth2: redirect user to Discord.
  */
-router.get('/discord/start', (_req: Request, res: Response) => {
+router.get('/discord/start', (req: Request, res: Response) => {
   if (!config.discord.clientId) {
     res.status(503).json({ error: 'Discord OAuth not configured' });
     return;
@@ -25,6 +33,15 @@ router.get('/discord/start', (_req: Request, res: Response) => {
     response_type: 'code',
     scope: 'identify',
   });
+  if (req.query.client === 'mobile') {
+    const mobile = parseMobileLogin(req.query);
+    if (!mobile) {
+      res.status(400).json({ error: 'Invalid mobile login request' });
+      return;
+    }
+    params.set('state', signMobileState(mobile));
+    params.set('prompt', 'consent');
+  }
   res.redirect(`${DISCORD_API}/oauth2/authorize?${params.toString()}`);
 });
 
@@ -32,13 +49,23 @@ router.get('/discord/start', (_req: Request, res: Response) => {
  * Discord OAuth2 callback: exchange code for token, fetch user, create/update User, issue JWTs.
  */
 router.get('/discord/callback', async (req: Request, res: Response) => {
-  const { code } = req.query;
+  const { code, state } = req.query;
+  const mobile = verifyMobileState(state);
+  if (state !== undefined && !mobile) {
+    res.status(400).send('This login attempt expired. Go back to the app and try again.');
+    return;
+  }
+  const fail = (error: string) =>
+    res.redirect(
+      mobile ? mobileCallbackUrl(mobile, { error }) : `${config.webOrigin}/login?error=${error}`
+    );
+
   if (!code || typeof code !== 'string') {
-    res.redirect(`${config.webOrigin}/login?error=missing_code`);
+    fail('missing_code');
     return;
   }
   if (!config.discord.clientId || !config.discord.clientSecret) {
-    res.redirect(`${config.webOrigin}/login?error=server_config`);
+    fail('server_config');
     return;
   }
 
@@ -56,7 +83,7 @@ router.get('/discord/callback', async (req: Request, res: Response) => {
     body: body.toString(),
   });
   if (!tokenRes.ok) {
-    res.redirect(`${config.webOrigin}/login?error=token_exchange`);
+    fail('token_exchange');
     return;
   }
   const tokenData = (await tokenRes.json()) as { access_token: string };
@@ -66,7 +93,7 @@ router.get('/discord/callback', async (req: Request, res: Response) => {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!userRes.ok) {
-    res.redirect(`${config.webOrigin}/login?error=user_fetch`);
+    fail('user_fetch');
     return;
   }
   const discordUser = (await userRes.json()) as {
@@ -95,6 +122,12 @@ router.get('/discord/callback', async (req: Request, res: Response) => {
     await user.save();
   }
 
+  if (mobile) {
+    const mobileCode = issueMobileCode(user._id.toString(), mobile.challenge);
+    res.redirect(mobileCallbackUrl(mobile, { code: mobileCode }));
+    return;
+  }
+
   const jwtAccess = signAccessToken(user._id.toString());
   const jwtRefresh = signRefreshToken(user._id.toString());
 
@@ -104,6 +137,22 @@ router.get('/discord/callback', async (req: Request, res: Response) => {
     refreshToken: jwtRefresh,
   }).toString();
   res.redirect(`${config.webOrigin}/auth/callback#${hash}`);
+});
+
+/**
+ * Exchange a one-time mobile login code for tokens (body: { code, codeVerifier }).
+ */
+router.post('/mobile/exchange', (req: Request, res: Response) => {
+  const { code, codeVerifier } = req.body ?? {};
+  const userId = redeemMobileCode(code, codeVerifier);
+  if (!userId) {
+    res.status(400).json({ error: 'Invalid or expired login code' });
+    return;
+  }
+  res.json({
+    accessToken: signAccessToken(userId),
+    refreshToken: signRefreshToken(userId),
+  });
 });
 
 /**

@@ -9,4 +9,14 @@ void main() {
 
     expect(find.text('Welcome'), findsOneWidget);
   });
+
+  testWidgets('My campaigns asks logged-out users to log in', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('My campaigns'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open Discord login'), findsOneWidget);
+  });
 }
